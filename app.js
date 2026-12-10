@@ -78,7 +78,7 @@ function fill(t) {
   return t.replace(/\{P\}/g, dad ? 'Dad' : 'Mom').replace(/\{Pv\}/g, dad ? 'Bố' : 'Mẹ').replace(/\{pv\}/g, dad ? 'bố' : 'mẹ');
 }
 function spk(k) {
-  const s = S.settings, dad = s.parent === 'dad';
+  const s = S.settings || { son: 'Con trai', daughter: 'Con gái' }, dad = s.parent === 'dad';
   return {
     T: { n: 'Thầy/Cô (bạn)', a: 'GV', c: 't', me: 1, pitch: 1, v: 0 },
     S: { n: 'Học sinh', a: 'HS', c: 's', pitch: 1.12, v: 1 },
@@ -110,7 +110,7 @@ const ENC = new TextEncoder();
 function fnv(s) { let h = 0x811c9dc5; for (const b of ENC.encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
 const cleanText = t => t.replace(/[“”"]/g, '').trim();
 let AUDIO = null; // danh sách file có sẵn
-fetch('audio/index.json').then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j)) AUDIO = new Set(j); }).catch(() => { });
+fetch('audio/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j)) AUDIO = new Set(j); }).catch(() => { });
 const player = new Audio(); player.preload = 'auto';
 let curFin = null, lastDur = 0;
 function playFile(src) {
@@ -391,8 +391,9 @@ function route() {
   stopAll();
   document.body.classList.remove('hide-vi', 'blur-en');
   CUR_DAY = 0;
-  if (!S.settings) { setNav(''); return renderSetup(); }
   const h = location.hash || '#today';
+  if (h.startsWith('#kids') && window.renderKids) { setNav(h); renderKids(h); window.scrollTo(0, 0); return; }
+  if (!S.settings) { setNav(''); return renderSetup(); }
   setNav(h);
   const m = h.match(/^#day-(\d+)/);
   if (m) renderDay(+m[1]);
@@ -467,7 +468,8 @@ function renderToday() {
         <div class="row">${IN_ART ? `<button class="btn primary sm" data-act="ics">${I.cal} Tải lịch .ics</button>` : `<button class="btn primary sm" data-act="notify">${I.bell} Bật nhắc trên máy</button>`}<a class="btn soft sm" href="#lich">Đổi giờ học</a></div>
       </div>
     </section>
-  </div>`;
+  </div>
+  ${window.kidsSummaryHTML ? kidsSummaryHTML() : ''}`;
 }
 function bannerHTML(cls, icon, title, text, action = '') {
   return `<div class="banner ${cls}"><div class="bi">${icon}</div><div class="bt"><b>${title}</b><span class="muted">${text}</span></div>${action}</div>`;
@@ -593,6 +595,7 @@ function renderSetup() {
     <div class="chips"><span class="chip">A2 → B1</span><span class="chip">30 hoặc 60 ngày</span><span class="chip">Lớp học & Gia đình</span></div>
     <h1>Chào mừng đến EnglishBridge 👋</h1>
     <p class="sub">Mỗi ngày một chủ đề: hội thoại mẫu trên lớp với học sinh cấp 3 và ở nhà với hai con – có nghe, dịch, nói lại và chấm phát âm.</p></div></section>
+    ${bannerHTML('', '👧', 'Con vào học tiếng Anh lớp 3 / lớp 7?', 'Không cần thiết lập – bấm vào Góc học của con.', '<a class="btn green sm" href="#kids">Vào học</a>')}
     <div class="card"><h3>Thiết lập kế hoạch học</h3>${settingsForm(true)}</div></div>`;
 }
 function renderSettings() {

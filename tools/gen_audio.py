@@ -54,7 +54,48 @@ def jobs():
             add("T", en)
     for spk, en in EXTRA:
         add(spk, en)
+    for t in kids_texts():
+        add("T", t)
     return items
+
+
+def fill_q(q, a):
+    """Giống fillQ() trong kids.js."""
+    s = re.sub(r"_{2,}", lambda m: a, q, count=1)
+    s = re.sub(r"\s*\([^)]*[^\x00-\x7F][^)]*\)", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def full_of(e):
+    """Giống fullOf() trong kids.js."""
+    if e.get("full"):
+        return e["full"]
+    if e["t"] == "mcq" and "=" not in e["q"]:
+        return fill_q(e["q"], e["o"][e["a"]])
+    if e["t"] == "fill":
+        return fill_q(e["q"], e["a"])
+    if e["t"] in ("order", "build"):
+        return e["a"]
+    return ""
+
+
+def kids_texts():
+    p = ROOT / "kids_data.js"
+    if not p.exists():
+        return []
+    src = p.read_text(encoding="utf-8")
+    data = json.loads(src[src.index("=") + 1: src.rindex(";")])
+    out = []
+    for units in data.values():
+        for u in units:
+            out += [w[0] for w in u.get("words", [])]
+            out += [x[0] for x in u.get("wex", {}).values()]
+            out += [x[0] for x in u.get("story", [])]
+            out += [x[0] for p_ in u.get("points", []) for x in p_["ex"]]
+            out += [r[2] for r in u.get("table", [])]
+            for e in u["ex"]:
+                out.append(e["q"] if e["t"] == "tf" else full_of(e))
+    return [t for t in out if t]
 
 
 async def make(h, voice, text, sem):

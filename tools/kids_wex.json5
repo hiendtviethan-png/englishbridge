@@ -1,0 +1,36 @@
+// Câu ví dụ có dịch cho những từ chưa xuất hiện trong đoạn văn / bài tập (unit -> {từ: [câu, dịch]})
+{
+g3: {
+ "1": { "bye": ["Bye, Mum! See you later.", "Tạm biệt mẹ! Hẹn gặp lại mẹ sau."] },
+ "2": { "five": ["My brother is five years old.", "Em trai tớ năm tuổi."], "ten": ["I have ten pencils.", "Tớ có mười cái bút chì."] },
+ "4": { "close": ["Close your eyes, please.", "Hãy nhắm mắt lại nào."] },
+ "5": { "painting": ["I like painting pictures of flowers.", "Tớ thích vẽ tranh hoa."], "cooking": ["My mother's hobby is cooking.", "Sở thích của mẹ tớ là nấu ăn."] },
+ "6": { "gym": ["We play games in the gym.", "Chúng tớ chơi trò chơi trong phòng thể dục."], "computer room": ["Let's go to the computer room.", "Chúng mình đến phòng máy tính nào."], "art room": ["This is our art room.", "Đây là phòng mỹ thuật của chúng tớ."], "music room": ["Is that the music room? Yes, it is.", "Kia có phải phòng âm nhạc không? Đúng vậy."] },
+ "7": { "speak": ["Speak English, please.", "Các em hãy nói tiếng Anh nhé."] },
+ "9": { "white": ["My cat is white.", "Con mèo của tớ màu trắng."], "brown": ["The desk is brown.", "Cái bàn học màu nâu."], "orange": ["What colour is it? It's orange.", "Nó màu gì? Nó màu cam."] },
+ "10": { "basketball": ["They play basketball at break time.", "Họ chơi bóng rổ vào giờ ra chơi."], "volleyball": ["I play volleyball with my friends.", "Tớ chơi bóng chuyền với các bạn."], "table tennis": ["Do you play table tennis? Yes, I do.", "Bạn có chơi bóng bàn không? Có, tớ có chơi."], "chat": ["Mai and Lan chat at break time.", "Mai và Lan trò chuyện vào giờ ra chơi."] },
+ "11": { "twenty": ["My uncle is twenty years old.", "Chú tớ hai mươi tuổi."] },
+ "12": { "farmer": ["My grandfather is a farmer.", "Ông tớ là nông dân."], "cook": ["She's a cook. She cooks very well.", "Cô ấy là đầu bếp. Cô ấy nấu ăn rất ngon."], "singer": ["My sister wants to be a singer.", "Chị tớ muốn trở thành ca sĩ."], "worker": ["He's a worker in a big factory.", "Chú ấy là công nhân ở một nhà máy lớn."] },
+ "13": { "bathroom": ["The bathroom is next to the bedroom.", "Phòng tắm ở cạnh phòng ngủ."] },
+ "15": { "bread": ["I have bread and milk for breakfast.", "Tớ ăn bánh mì và uống sữa vào bữa sáng."], "chicken": ["Would you like some chicken? Yes, please.", "Bạn có muốn ăn thịt gà không? Có, cảm ơn."], "meat": ["I'd like some meat, please.", "Cho con xin một ít thịt ạ."], "beans": ["My brother doesn't like beans.", "Em trai tớ không thích ăn đậu."], "water": ["Would you like some water?", "Bạn có muốn uống nước không?"], "eat": ["What would you like to eat?", "Bạn muốn ăn gì?"] },
+ "16": { "parrot": ["My parrot can say hello.", "Con vẹt của tớ biết nói xin chào."], "bird": ["I have a small bird. It's yellow.", "Tớ có một con chim nhỏ. Nó màu vàng."] },
+ "17": { "truck": ["My brother has a big red truck.", "Anh tớ có một chiếc xe tải to màu đỏ."], "ship": ["Look at my ship! It's blue.", "Nhìn con tàu của tớ này! Nó màu xanh dương."] },
+ "18": { "watching TV": ["My brother is watching TV.", "Anh tớ đang xem ti vi."], "playing volleyball": ["They're playing volleyball in the yard.", "Họ đang chơi bóng chuyền ngoài sân."] },
+ "19": { "walking": ["My grandparents are walking in the park.", "Ông bà tớ đang đi bộ trong công viên."], "skating": ["Is she skating? Yes, she is.", "Bạn ấy đang trượt pa-tanh phải không? Đúng vậy."], "playing badminton": ["We're playing badminton.", "Chúng tớ đang chơi cầu lông."] },
+ "20": { "tiger": ["The tiger is big and strong.", "Con hổ to và khỏe."], "horse": ["I can see a horse. It's running.", "Tớ nhìn thấy một con ngựa. Nó đang chạy."], "parrot": ["The parrot is counting.", "Con vẹt đang đếm số."], "climbing": ["The monkeys are climbing.", "Những con khỉ đang leo trèo."] }
+},
+g7: {
+ "1": { "pottery": ["My uncle has an interesting hobby: making pottery.", "Chú tôi có một sở thích thú vị: làm đồ gốm."], "once a week": ["I go swimming once a week.", "Tôi đi bơi một lần một tuần."] },
+ "2": { "sunburn": ["Wear a hat to avoid sunburn.", "Hãy đội mũ để tránh bị cháy nắng."] },
+ "3": { "community service": ["Community service helps people in need.", "Hoạt động công ích giúp đỡ những người khó khăn."], "plant trees": ["We planted trees along the road last spring.", "Mùa xuân năm ngoái chúng tôi trồng cây dọc con đường."], "clean up": ["They cleaned up the beach last Sunday.", "Họ đã dọn sạch bãi biển vào Chủ nhật tuần trước."], "benefit": ["Volunteering has many benefits for students.", "Hoạt động tình nguyện có nhiều lợi ích cho học sinh."] },
+ "4": { "instrument": ["The guitar is my favourite musical instrument.", "Ghi-ta là nhạc cụ yêu thích của tôi."], "musician": ["Trinh Cong Son was a famous musician.", "Trịnh Công Sơn là một nhạc sĩ nổi tiếng."], "painter": ["My aunt is a painter. She paints beautiful pictures.", "Cô tôi là họa sĩ. Cô vẽ những bức tranh rất đẹp."], "portrait": ["She drew a portrait of her mother.", "Cô ấy đã vẽ chân dung mẹ mình."] },
+ "5": { "ingredient": ["What ingredients do we need for this dish?", "Chúng ta cần những nguyên liệu gì cho món này?"], "pork": ["How much pork do you need?", "Bạn cần bao nhiêu thịt lợn?"], "sauce": ["Add some fish sauce to the soup.", "Cho một ít nước mắm vào món canh."], "omelette": ["I make an omelette with two eggs.", "Tôi làm món trứng tráng bằng hai quả trứng."], "spring rolls": ["Spring rolls are a popular Vietnamese dish.", "Nem cuốn là một món ăn Việt Nam phổ biến."], "lemonade": ["Would you like a glass of lemonade?", "Bạn có muốn một cốc nước chanh không?"] },
+ "6": { "gifted": ["This is a school for gifted students.", "Đây là trường dành cho học sinh năng khiếu."], "outdoor": ["The school has a big outdoor playground.", "Trường có một sân chơi ngoài trời rộng."], "midterm": ["We have midterm tests in October.", "Chúng tôi có bài kiểm tra giữa kỳ vào tháng Mười."], "school year": ["The new school year starts in September.", "Năm học mới bắt đầu vào tháng Chín."], "equipment": ["The lab has modern equipment.", "Phòng thí nghiệm có thiết bị hiện đại."], "tour": ["The teacher took us on a tour of the school.", "Thầy giáo dẫn chúng tôi đi tham quan trường."] },
+ "7": { "road sign": ["You should look at the road signs carefully.", "Bạn nên quan sát kỹ các biển báo giao thông."] },
+ "8": { "documentary": ["We watched a documentary about animals.", "Chúng tôi đã xem một bộ phim tài liệu về động vật."] },
+ "9": { "decorate": ["People decorate their houses for Tet.", "Mọi người trang trí nhà cửa để đón Tết."] },
+ "10": { "save": ["We should save electricity at home.", "Chúng ta nên tiết kiệm điện ở nhà."] },
+ "11": { "teleporter": ["Will we travel by teleporter in the future?", "Liệu trong tương lai chúng ta có đi lại bằng máy dịch chuyển tức thời không?"], "fuel": ["Flying cars won't use much fuel.", "Ô tô bay sẽ không dùng nhiều nhiên liệu."], "autopilot": ["The plane is flying on autopilot.", "Máy bay đang bay ở chế độ lái tự động."] },
+ "12": { "English-speaking": ["Canada is an English-speaking country.", "Canada là một quốc gia nói tiếng Anh."], "native speaker": ["Our teacher is a native speaker of English.", "Giáo viên của chúng tôi là người bản ngữ tiếng Anh."], "scenery": ["New Zealand has beautiful scenery.", "New Zealand có phong cảnh rất đẹp."] }
+}
+}
