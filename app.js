@@ -205,25 +205,77 @@ async function playLesson(day, btn) {
 
 /* ---------- speech recognition & scoring ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const INAPP = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent);
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const nw = n => n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '') : n < 1000 ? ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + nw(n % 100) : '') : String(n);
-const norm = s => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[-–]/g, ' ').replace(/(\d+):(\d+)/g, '$1 $2')
+/* viết gọn ↔ viết đầy đủ: "I'm" và "I am" đều được tính đúng */
+const CONTR = { "i'm": 'i am', "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is', "it's": 'it is',
+  "that's": 'that is', "what's": 'what is', "where's": 'where is', "who's": 'who is', "there's": 'there is', "here's": 'here is', "how's": 'how is',
+  "let's": 'let us', "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not',
+  "weren't": 'were not', "can't": 'can not', "cannot": 'can not', "couldn't": 'could not', "won't": 'will not', "wouldn't": 'would not',
+  "shouldn't": 'should not', "haven't": 'have not', "hasn't": 'has not', "i'll": 'i will', "you'll": 'you will', "we'll": 'we will',
+  "they'll": 'they will', "he'll": 'he will', "she'll": 'she will', "it'll": 'it will', "i've": 'i have', "you've": 'you have', "we've": 'we have',
+  "they've": 'they have', "i'd": 'i would', "you'd": 'you would', "we'd": 'we would', "she'd": 'she would', "he'd": 'he would',
+  'gonna': 'going to', 'wanna': 'want to', 'okay': 'ok', 'mister': 'mr', 'missus': 'mrs' };
+/* từ đồng âm & chính tả Anh–Mỹ: máy nhận giọng hay viết khác nhưng phát âm vẫn đúng */
+const SAME = [['to', 'too', 'two'], ['for', 'four'], ['there', 'their'], ['right', 'write'], ['see', 'sea'], ['hi', 'high'], ['know', 'no'],
+  ['mum', 'mom', 'mam'], ['colour', 'color'], ['favourite', 'favorite'], ['grey', 'gray'], ['centre', 'center'], ['theatre', 'theater'],
+  ['practise', 'practice'], ['programme', 'program'], ['neighbour', 'neighbor'], ['metre', 'meter'], ['kilometre', 'kilometer'],
+  ['one', 'won'], ['eight', 'ate'], ['hear', 'here'], ['buy', 'by', 'bye'], ['wear', 'where'], ['week', 'weak'], ['meet', 'meat'],
+  ['son', 'sun'], ['mummy', 'mommy'], ['tv', 'tvs'], ['cell', 'sell'], ['flour', 'flower']];
+const SAMEMAP = {}; SAME.forEach(g => g.forEach(w => SAMEMAP[w] = g[0]));
+const norm = s => s.toLowerCase().replace(/[’‘`]/g, "'").replace(/[-–—]/g, ' ').replace(/(\d+):(\d+)/g, '$1 $2').replace(/(\d),(\d)/g, '$1$2')
   .replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean)
-  .flatMap(w => /^\d+$/.test(w) && +w < 1000 ? nw(+w).split(' ') : [w.replace(/'/g, '')]).filter(Boolean);
+  .flatMap(w => CONTR[w] ? CONTR[w].split(' ') : /^\d+$/.test(w) && +w < 1000 ? nw(+w).split(' ') : [w.replace(/'s$/, '').replace(/'/g, '')])
+  .filter(Boolean).map(w => SAMEMAP[w] || w);
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+/* so khớp mềm: giống hệt, khác số nhiều/-ed, hoặc sai 1–2 chữ cái ở từ dài (máy nghe nhầm chính tả) */
+function wordEq(a, b) {
+  if (a === b) return 2;
+  const st = w => w.replace(/(es|s|ed|d)$/, '');
+  if (a.length > 3 && b.length > 3 && st(a) === st(b)) return 1;
+  const d = lev(a, b);
+  if (a.length >= 4 && d === 1) return 1;
+  if (a.length >= 8 && d === 2) return 1;
+  return 0;
+}
 function compare(target, said) {
   const words = target.split(/\s+/).filter(Boolean);
   const flat = []; words.forEach((w, i) => norm(w).forEach(t => flat.push({ t, i })));
-  const b = norm(said), n = flat.length, m = b.length;
+  // từ ghép bị máy tách/gộp: "play ground" ↔ "playground"
+  const tset = new Set(flat.map(f => f.t)), pairs = new Set(flat.slice(1).map((f, k) => flat[k].t + f.t));
+  const b = [];
+  norm(said).forEach(w => {
+    const last = b[b.length - 1];
+    if (last !== undefined && !tset.has(w) && tset.has(last + w)) b[b.length - 1] = last + w;
+    else if (last !== undefined && !tset.has(last) && tset.has(last + w)) b[b.length - 1] = last + w;
+    else if (pairs.has(w)) { const k = flat.findIndex((f, i) => i && flat[i - 1].t + f.t === w); b.push(flat[k - 1].t, flat[k].t); }
+    else b.push(w);
+  });
+  const n = flat.length, m = b.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
-    dp[i][j] = flat[i].t === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const hit = new Array(n).fill(false);
+    dp[i][j] = wordEq(flat[i].t, b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const hit = new Array(n).fill(0);
   for (let i = 0, j = 0; i < n && j < m;) {
-    if (flat[i].t === b[j]) { hit[i] = true; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
+    const q = wordEq(flat[i].t, b[j]);
+    if (q && dp[i][j] === dp[i + 1][j + 1] + 1) { hit[i] = q; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
   }
-  const wordOk = words.map((_, wi) => flat.filter((f, k) => f.i === wi).every(f => hit[flat.indexOf(f)]));
-  const score = n ? Math.round(hit.filter(Boolean).length / n * 100) : 0;
+  // từng từ của câu mẫu: 2 = đúng, 1 = gần đúng, 0 = thiếu/sai
+  const wordOk = words.map((_, wi) => { const q = flat.map((f, k) => f.i === wi ? hit[k] : null).filter(x => x !== null); return q.length ? Math.min(...q) : 2; });
+  const pts = hit.reduce((a, q) => a + (q === 2 ? 1 : q === 1 ? 0.85 : 0), 0);
+  const extra = Math.max(0, m - n - 2) * 0.03; // nói thừa nhiều từ thì trừ nhẹ
+  const score = n ? Math.max(0, Math.round((pts / n - extra) * 100)) : 0;
   return { score, words, wordOk };
 }
 let activeRec = null, CUR_DAY = 0;
@@ -262,30 +314,64 @@ function listen(host, btn) {
       showScore(host, { ...compare(host.dataset.en, said), said });
     });
   }
-  if (!SR) return recordInto(btn, host.querySelector('.res'));
-  if (activeRec) { activeRec.abort(); activeRec = null; return; }
-  const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 4; activeRec = r;
   const res = host.querySelector('.res');
-  btn.classList.add('rec');
-  res.innerHTML = '<span class="listening">🎙 Đang nghe… hãy đọc to câu tiếng Anh</span>';
-  r.onresult = ev => {
-    let best = null;
-    for (const a of ev.results[0]) { const c = compare(host.dataset.en, a.transcript); if (!best || c.score > best.score) best = { ...c, said: a.transcript }; }
-    showScore(host, best);
+  if (!SR) {
+    if (INAPP) res.innerHTML = '<span class="err">Trình duyệt trong Zalo/Facebook không chấm được phát âm. Bấm ⋮ → “Mở bằng trình duyệt” (Chrome/Safari) để được chấm điểm. Tạm thời bạn có thể ghi âm và nghe lại:</span>';
+    return recordInto(btn, res);
+  }
+  // đang nghe mà bấm lại → dừng và chấm ngay phần đã nói (không bỏ kết quả)
+  if (activeRec) { activeRec.stop(); return; }
+  const target = host.dataset.en, nWords = target.split(/\s+/).length;
+  let tries = 0, got = false;
+  const run = () => {
+    const r = new SR(); activeRec = r;
+    r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+    const alts = new Map(); let interim = '', finals = '';
+    const live = t => { res.innerHTML = `<span class="listening">🎙 ${t ? '“' + esc(t) + '”' : 'Đang nghe… hãy đọc to câu tiếng Anh'}</span><div class="muted" style="font-size:12.5px;margin-top:2px">Đọc xong máy tự chấm · bấm micro lần nữa để dừng</div>`; };
+    live('');
+    r.onresult = ev => {
+      interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const rs = ev.results[i];
+        if (rs.isFinal) { finals += ' ' + rs[0].transcript; for (const a of rs) alts.set(a.transcript, a.confidence || 0); }
+        else interim += rs[0].transcript;
+      }
+      live((finals + ' ' + interim).trim());
+      clearTimeout(r._t); r._t = setTimeout(() => { try { r.stop(); } catch (e) { } }, 1600); // im lặng 1,6 giây → chấm
+    };
+    r.onerror = ev => {
+      if (ev.error === 'aborted') return;
+      if (ev.error === 'no-speech' && tries < 1) { r._retry = true; return; }
+      r._err = ev.error;
+    };
+    r.onend = () => {
+      clearTimeout(r._t); clearTimeout(r._max);
+      if (r._retry && !alts.size && !interim) { tries++; return run(); } // máy chưa kịp nghe: tự thử lại 1 lần
+      activeRec = null; btn.classList.remove('rec');
+      const cands = [...alts.keys()]; if (finals.trim()) cands.push(finals.trim()); if (interim.trim()) cands.push((finals + ' ' + interim).trim());
+      if (cands.length) {
+        got = true;
+        let best = null;
+        for (const said of cands) { const c = compare(target, said); if (!best || c.score > best.score) best = { ...c, said }; }
+        return showScore(host, best);
+      }
+      const e = r._err || 'no-speech';
+      res.innerHTML = `<span class="err">${e === 'not-allowed' || e === 'service-not-allowed' ? 'Chưa cho phép dùng micro. Bấm biểu tượng ổ khóa 🔒 cạnh địa chỉ trang → Quyền → Micro → Cho phép, rồi thử lại.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' Trên iPhone: vào Cài đặt → Safari → Micro → Cho phép, và bật Đọc chính tả (Cài đặt → Cài đặt chung → Bàn phím).' : '') : e === 'audio-capture' ? 'Không tìm thấy micro. Kiểm tra tai nghe/micro rồi thử lại.' : e === 'network' ? 'Nhận giọng nói cần kết nối Internet – kiểm tra mạng rồi thử lại.' : 'Chưa nghe rõ giọng nói. Đưa điện thoại gần miệng hơn, đọc to và rõ, rồi bấm micro thử lại nhé.'}</span>`;
+    };
+    r._max = setTimeout(() => { try { r.stop(); } catch (e) { } }, 6000 + nWords * 700);
+    try { r.start(); btn.classList.add('rec'); }
+    catch (e) { activeRec = null; btn.classList.remove('rec'); res.innerHTML = '<span class="err">Chưa bật được micro – bấm lại để thử.</span>'; }
   };
-  r.onerror = ev => {
-    res.innerHTML = `<span class="err">${ev.error === 'not-allowed' ? 'Chưa cho phép dùng micro. Bấm biểu tượng ổ khóa/micro trên thanh địa chỉ để bật.' : ev.error === 'no-speech' ? 'Chưa nghe thấy giọng nói – bấm micro và thử lại nhé.' : ev.error === 'network' ? 'Nhận giọng nói cần kết nối Internet.' : 'Lỗi nhận giọng: ' + ev.error}</span>`;
-  };
-  r.onend = () => { btn.classList.remove('rec'); activeRec = null; };
-  try { r.start(); } catch (e) { btn.classList.remove('rec'); activeRec = null; }
+  run();
 }
 function showScore(host, r) {
   const cls = r.score >= 85 ? 'good' : r.score >= 60 ? 'mid' : 'low';
-  const msg = r.score >= 85 ? 'Tuyệt vời! 🎉' : r.score >= 60 ? 'Khá tốt – luyện thêm các từ màu đỏ.' : 'Nghe lại mẫu và thử lần nữa nhé.';
+  const msg = r.score >= 85 ? 'Tuyệt vời! 🎉' : r.score >= 60 ? 'Khá tốt – chạm vào từ màu đỏ để nghe lại.' : 'Nghe lại mẫu, chạm từ màu đỏ để luyện, rồi thử lần nữa nhé.';
+  const st = q => q === 2 || q === true ? 'ok' : q === 1 ? 'near' : 'miss';
   host.querySelector('.res').innerHTML =
     `<div><span class="score ${cls}">${r.score}%</span>${msg}</div>
-     <div style="margin-top:6px">${r.words.map((w, i) => `<span class="w ${r.wordOk[i] ? 'ok' : 'miss'}">${esc(w)}</span>`).join('')}</div>
-     <div class="muted" style="margin-top:4px">Bạn nói: “${esc(r.said)}”</div>`;
+     <div style="margin-top:6px">${r.words.map((w, i) => st(r.wordOk[i]) === 'ok' ? `<span class="w ok">${esc(w)}</span>` : `<button class="w ${st(r.wordOk[i])}" data-act="sayw" data-w="${esc(w.replace(/[^A-Za-z0-9'’ -]/g, ''))}" title="Nghe từ này">${esc(w)}</button>`).join('')}</div>
+     <div class="muted" style="margin-top:4px">Máy nghe được: “${esc(r.said)}”</div>`;
   const key = host.dataset.key;
   if (key) {
     S.scores[key] = Math.max(S.scores[key] || 0, r.score);
@@ -413,7 +499,7 @@ function renderToday() {
   const sc = Object.values(S.scores); const avg = sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : 0;
   let banners = '';
   if (cd < 1) banners += bannerHTML('', I.cal, `Khóa học bắt đầu ${fmtDate(dateOf(1))}`, 'Bạn có thể xem trước bài Ngày 1 ngay bây giờ.');
-  else if (cd > P) banners += bannerHTML('', I.check, `🎉 Lộ trình ${P} ngày đã kết thúc`, `Bạn đã hoàn thành ${doneN}/${P} ngày. Hãy ôn lại các bài yêu thích hoặc bắt đầu lộ trình mới trong Cài đặt.`);
+  else if (cd > P) banners += bannerHTML('', I.check, `🎉 Khóa giao tiếp ${P} ngày đã kết thúc`, `Bạn đã hoàn thành ${doneN}/${P} ngày. Hãy ôn lại các bài yêu thích hoặc bắt đầu lộ trình mới trong Cài đặt.`);
   else if (!S.done[d]) {
     const left = timeLeft();
     banners += left <= 0
@@ -477,7 +563,7 @@ function bannerHTML(cls, icon, title, text, action = '') {
 
 function renderPath() {
   const P = plan();
-  let html = `<div class="sec-h"><h2 style="font-size:24px">🗺️ Lộ trình ${P} ngày</h2>
+  let html = `<div class="sec-h"><h2 style="font-size:24px">💬 Giao tiếp ${P} ngày</h2>
     <div class="legend"><span><i style="background:#86efac"></i>Hoàn thành</span><span><i style="background:#2563eb"></i>Hôm nay</span><span><i style="background:#fdba74"></i>Cần học bù</span><span><i style="background:#dbe7f5"></i>Sắp tới</span></div></div>
     <p class="muted" style="margin-top:0">${P === 60 ? 'Lộ trình 60 ngày: mỗi bài học chia 2 ngày – ngày lẻ <b>Học mới</b>, ngày chẵn <b>Ôn & thực hành</b> (ẩn bản dịch, ôn thẻ, ghi âm thử thách).' : 'Lộ trình 30 ngày: mỗi ngày một bài trọn vẹn – nghe, nói lại, ôn thẻ và thử thách nói.'} Trình độ tăng dần A2 → B1.</p>`;
   for (const st of STAGES) {
@@ -541,7 +627,7 @@ function renderDay(d) {
   const list = CHECKS[mode];
 
   app.innerHTML = `
-  <div class="lhead"><a class="btn soft sm" href="#path">${I.left} Lộ trình</a>
+  <div class="lhead"><a class="btn soft sm" href="#path">${I.left} Giao tiếp</a>
     <div class="nav2">${d > 1 ? `<a class="ic" href="#day-${d - 1}" title="Ngày trước">${I.left}</a>` : ''}${d < P ? `<a class="ic" href="#day-${d + 1}" title="Ngày sau">${I.right}</a>` : ''}</div></div>
   <section class="hero">
     <div>
@@ -708,6 +794,7 @@ document.addEventListener('click', e => {
   const act = b.dataset.act, host = b.closest('[data-en]');
   switch (act) {
     case 'say': stopAll(); say(host.dataset.en, host.dataset.spk); break;
+    case 'sayw': stopAll(); say(b.dataset.w, 'T'); break;
     case 'listen': listen(host, b); break;
     case 'playall': playSection(b.dataset.sec, false, +b.dataset.day); break;
     case 'shadow': playSection(b.dataset.sec, true, +b.dataset.day); break;
