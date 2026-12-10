@@ -262,6 +262,22 @@ body.blur-en .line:hover .en,body.blur-en .line.active .en,body.blur-en .phrase:
   .toolbar{top:64px}
 }
 @media (max-width:520px){
+  main{padding:16px 10px 30px}
+  .hero{padding:24px 18px;border-radius:22px}
+  .hero .btn{padding:12px 18px}
+  .dialog{padding:12px 8px;border-radius:18px}
+  .line{gap:6px}
+  .av{width:32px;height:32px;font-size:12px}
+  .bubble{padding:9px 11px}
+  .en{font-size:16px}
+  .ic{width:44px;height:44px;border-radius:13px}
+  .sec-h .row{width:100%}
+  .sec-h .row .btn{flex:1;justify-content:center;padding:11px 6px;white-space:nowrap;font-size:13px}
+  .sec-h .row .btn svg{display:none}
+  .phrases{gap:10px}
+  .stats{gap:10px}
+  .stat{padding:12px}
+  .author{flex-direction:column;align-items:flex-start}
   .top{flex-direction:column;align-items:stretch;gap:8px}
   nav{justify-content:space-between}
   .toolbar{position:static}

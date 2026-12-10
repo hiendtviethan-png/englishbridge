@@ -102,10 +102,39 @@ function pickVoice(v) {
   return VO.find(x => x.name === name) || VO[v] || VO[0] || null;
 }
 let token = 0;
-function say(text, k) {
+
+/* ---------- giọng đọc thu sẵn (MP3) – chạy trên mọi trình duyệt điện thoại ---------- */
+const NEURAL = { T: 'en-US-AvaNeural', S: 'en-US-AndrewNeural', B: 'en-US-AnaNeural', G: 'en-GB-MaisieNeural' };
+const voiceId = k => k === 'P' ? (S.settings && S.settings.parent === 'dad' ? 'en-US-GuyNeural' : 'en-US-MichelleNeural') : NEURAL[k] || NEURAL.T;
+const ENC = new TextEncoder();
+function fnv(s) { let h = 0x811c9dc5; for (const b of ENC.encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
+const cleanText = t => t.replace(/[“”"]/g, '').trim();
+let AUDIO = null; // danh sách file có sẵn
+fetch('audio/index.json').then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j)) AUDIO = new Set(j); }).catch(() => { });
+const player = new Audio(); player.preload = 'auto';
+let curFin = null, lastDur = 0;
+function playFile(src) {
   return new Promise(res => {
-    if (!('speechSynthesis' in window)) { toast('Trình duyệt không hỗ trợ đọc. Hãy dùng Chrome hoặc Edge.'); return res(); }
-    const u = new SpeechSynthesisUtterance(text.replace(/[“”"]/g, ''));
+    let done = false;
+    const fin = () => { if (done) return; done = true; curFin = null; player.onended = player.onerror = null; res(); };
+    curFin = fin; player.onended = fin; player.onerror = fin;
+    player.onloadedmetadata = () => { lastDur = player.duration || 0; };
+    player.src = src; player.defaultPlaybackRate = S.rate; player.playbackRate = S.rate;
+    try { player.preservesPitch = true; } catch (e) { }
+    const p = player.play();
+    if (p && p.catch) p.catch(() => { toast('Chạm nút ▶ để nghe'); fin(); });
+  });
+}
+function say(text, k) {
+  const t = cleanText(text), h = fnv(voiceId(k || 'T') + '|' + t);
+  if (AUDIO && AUDIO.has(h)) return playFile('audio/' + h + '.mp3');
+  lastDur = 0;
+  return sayTTS(t, k);
+}
+function sayTTS(text, k) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) { toast('Trình duyệt này không đọc được câu này.'); return res(); }
+    const u = new SpeechSynthesisUtterance(text);
     const sp = spk(k || 'T'), vo = pickVoice(sp.v);
     if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-US';
     u.rate = S.rate; u.pitch = sp.pitch;
@@ -118,31 +147,60 @@ function say(text, k) {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function stopAll() {
   token++;
+  try { player.pause(); } catch (e) { }
+  if (curFin) curFin();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   $$('.line.active,.line.yourturn').forEach(e => e.classList.remove('active', 'yourturn'));
+  $$('[data-act=lesson]').forEach(b => b.classList.remove('rec'));
 }
-async function playAll(sec, shadow, day) {
-  stopAll(); const tk = token;
+function mediaInfo(day) {
+  if (!('mediaSession' in navigator) || !window.MediaMetadata || !day) return;
+  const l = L[lessonOf(day) - 1];
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: `Ngày ${day}: ${l.vi}`, artist: 'EnglishBridge', album: l.t }); } catch (e) { }
+}
+async function playAll(sec, shadow, day, tk) {
+  if (tk === undefined) { stopAll(); tk = token; mediaInfo(day); }
   const lines = $$(`[data-sec="${sec}"] .line`);
   for (const el of lines) {
-    if (tk !== token) return;
+    if (tk !== token) return false;
     el.classList.add('active');
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     await say(el.dataset.en, el.dataset.spk);
-    if (tk !== token) return;
+    if (tk !== token) return false;
     el.classList.remove('active');
     if (shadow) {
-      const ms = Math.max(2200, el.dataset.en.split(/\s+/).length * 560 / S.rate + 1200);
+      const est = el.dataset.en.split(/\s+/).length * 520;
+      const ms = Math.max(2200, (lastDur ? lastDur * 1000 : est) / S.rate * 1.15 + 1200);
       el.style.setProperty('--d', ms + 'ms');
       el.classList.add('yourturn');
       await wait(ms);
       el.classList.remove('yourturn');
-    } else await wait(300);
+    } else await wait(350);
   }
-  if (tk !== token) return;
+  if (tk !== token) return false;
   markCheck(day, sec === 'school' ? 'ls' : 'lh');
   if (shadow) markCheck(day, 'sh');
-  toast(shadow ? '👏 Hoàn thành shadowing!' : '✅ Đã nghe xong đoạn hội thoại');
+  return true;
+}
+async function playSection(sec, shadow, day) {
+  if (await playAll(sec, shadow, day)) toast(shadow ? '👏 Hoàn thành shadowing!' : '✅ Đã nghe xong đoạn hội thoại');
+}
+async function playLesson(day, btn) {
+  if (btn.classList.contains('rec')) { stopAll(); return; }
+  stopAll(); const tk = token; mediaInfo(day);
+  btn.classList.add('rec');
+  for (const sec of ['school', 'home']) {
+    if (!(await playAll(sec, false, day, tk))) return;
+    await wait(900);
+  }
+  for (const el of $$('.phrase')) {
+    if (tk !== token) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    await say(el.dataset.en, 'T'); await wait(700);
+  }
+  if (tk !== token) return;
+  btn.classList.remove('rec');
+  toast('🎧 Đã nghe xong cả bài!');
 }
 
 /* ---------- speech recognition & scoring ---------- */
@@ -488,6 +546,7 @@ function renderDay(d) {
       <div class="chips"><span class="chip">Ngày ${d}/${P}</span><span class="chip">${MODE[mode]}</span><span class="chip">Bài ${n} · ${les.lv}</span>${S.done[d] ? '<span class="chip">✓ Đã hoàn thành</span>' : ''}</div>
       <h1>${les.emoji} ${esc(les.vi)}</h1><p class="sub">${esc(les.t)}</p>
       <p class="meta">${fmtDate(dateOf(d))} · ${mode === 'review' ? 'Hôm nay ôn lại: bản dịch được ẩn – hãy tự nghe hiểu trước.' : 'Nghe mẫu → đọc dịch → bấm 🎤 để nói lại từng câu.'}</p>
+      <div class="row"><button class="btn white" data-act="lesson" data-day="${d}">🎧 Nghe cả bài</button><span style="font-size:13px;opacity:.85">Phát liên tục cả hai đoạn hội thoại${mode === 'review' ? '' : ' và mẫu câu'} · bấm lại để dừng</span></div>
     </div>
   </section>
   <div class="toolbar">
@@ -556,11 +615,13 @@ function renderSettings() {
     </section>
   </div>
   <section class="card"><h3>🔊 Giọng đọc mẫu</h3>
-    <div class="form">
-      <label class="fl">Giọng người lớn (Thầy/Cô, Bố/Mẹ)<select id="voiceA"></select></label>
-      <label class="fl">Giọng học sinh & các con<select id="voiceB"></select><small>Giọng các con được nâng cao độ cho tự nhiên hơn</small></label>
-      <div class="full row"><button class="btn soft sm" data-act="testvoice">${I.play} Nghe thử</button><span class="muted" style="font-size:13px">Mẹo: trên Edge có các giọng “Online (Natural)” rất tự nhiên.</span></div>
-    </div></section>
+    <p class="muted" style="margin-top:0">Mọi câu trong bài đã được thu sẵn bằng giọng đọc tự nhiên (Thầy/Cô, học sinh, ${S.settings.parent === 'dad' ? 'Bố' : 'Mẹ'}, giọng trẻ em cho hai con), nên nghe được trên mọi điện thoại và trình duyệt, kể cả Safari, Zalo, Facebook. Nút tốc độ Chậm/Vừa/Chuẩn vẫn dùng được.</p>
+    <div class="row"><button class="btn soft sm" data-act="testvoice">${I.play} Nghe thử</button></div>
+    <details style="margin-top:14px"><summary class="muted" style="cursor:pointer;font-size:14px">Giọng dự phòng của trình duyệt (chỉ dùng khi thiếu file âm thanh)</summary>
+    <div class="form" style="margin-top:12px">
+      <label class="fl">Giọng người lớn<select id="voiceA"></select></label>
+      <label class="fl">Giọng học sinh & các con<select id="voiceB"></select></label>
+    </div></details></section>
   <section class="card"><h3>🗂 Dữ liệu</h3><p class="muted" style="margin-top:0">Tiến độ được lưu ngay trên trình duyệt của máy này.</p>
     <button class="btn danger sm" data-act="reset">Xóa toàn bộ tiến độ</button></section>
   </div>`;
@@ -645,8 +706,9 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'say': stopAll(); say(host.dataset.en, host.dataset.spk); break;
     case 'listen': listen(host, b); break;
-    case 'playall': playAll(b.dataset.sec, false, +b.dataset.day); break;
-    case 'shadow': playAll(b.dataset.sec, true, +b.dataset.day); break;
+    case 'playall': playSection(b.dataset.sec, false, +b.dataset.day); break;
+    case 'shadow': playSection(b.dataset.sec, true, +b.dataset.day); break;
+    case 'lesson': playLesson(+b.dataset.day, b); break;
     case 'stop': stopAll(); break;
     case 'reveal':
       host.classList.add('revealed'); say(host.dataset.en, 'T');
@@ -662,11 +724,11 @@ document.addEventListener('click', e => {
         });
       } else recordInto(b, $('#recOut'), () => markCheck(CUR_DAY, 'ch'));
       break;
-    case 'rate': S.rate = +b.dataset.v; save(); $$('[data-act=rate]').forEach(x => x.classList.toggle('on', x === b)); break;
+    case 'rate': S.rate = +b.dataset.v; save(); player.playbackRate = S.rate; $$('[data-act=rate]').forEach(x => x.classList.toggle('on', x === b)); break;
     case 'ics': downloadICS(); break;
     case 'notify': enableNotify(); break;
     case 'testnotify': fireReminder('Đến giờ học tiếng Anh rồi!', 'Đây là thông báo thử của EnglishBridge.'); break;
-    case 'testvoice': say('Good morning, class! How are you today?', 'T').then(() => say("Good morning, Mom! I'm still sleepy.", 'B')); break;
+    case 'testvoice': say('Good morning, class! How are you today?', 'T').then(() => say(fill("Good morning, {P}! I'm still sleepy."), 'B')); break;
     case 'complete': {
       const d = +b.dataset.day; S.done[d] = iso(new Date()); save(); confetti(); chime();
       toast(`🎉 Hoàn thành Ngày ${d}! Chuỗi hiện tại: ${streak()} ngày`); renderDay(d); break;
